@@ -1,0 +1,86 @@
+name: Work 원고 자동 게시
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'work-upload/*.json.enc'   # 잠근 작업표 (tools/inbox_crypt.py)
+      - 'work-upload/*.json'       # 평문도 받지만 공개 기록에 남는다고 경고한다
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+env:
+  SAYEON_PASS: ${{ secrets.SAYEON_PASS }}
+  # 1순위 음성(Gemini 3.8 Flash-Lite TTS). 비밀값이 없거나 거절되면 tools/make_tts.py 가 기존 현수(edge-tts)로 넘어간다.
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
+concurrency:
+  group: work-upload-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 현수 TTS 설치
+        run: python -m pip install --disable-pip-version-check "edge-tts>=7.2.8,<8" imageio-ffmpeg==0.6.0 mutagen==1.47.0 cryptography==46.0.3 faster-whisper==1.2.1 "av<19" numpy
+
+      - name: 원고·음성·문단 동기화 생성
+        id: process
+        run: python tools/process_work_upload.py
+
+      # 자동 게시가 만든 현수 음성은 -18.4 LUFS 다. 성령말씀 음성은 -16 LUFS 로 맞춘다(2026-11, AGENTS.md).
+      # 새로 생긴 audio/*.mp3 만 고치고, 못 맞춰도 게시는 막지 않는다.
+      - name: 현수 음성 -16 LUFS 로 맞추기
+        continue-on-error: true
+        run: python tools/loud16.py --fix-new
+
+      - name: 결과 검사
+        run: |
+          python -m unittest tools/test_work_pipeline.py
+          python -c "import sys;sys.path.insert(0,'tools');import crypt,os;crypt.read_json(os.path.join(crypt.REPO,'sayeon.json'))"
+          python -m json.tool audio/sync.json > /dev/null
+          test -z "$(find audio -type f -size +99M -print -quit)"
+
+      - name: 결과를 main에 저장
+        run: |
+          git config user.name "sayeon-publisher[bot]"
+          git config user.email "sayeon-publisher[bot]@users.noreply.github.com"
+          # 마지막 편 번호(공개해도 되는 숫자). sayeon 저장소가 이것을 보고 새 사연 알림을 보낸다.
+          python -c "import sys,os,json;sys.path.insert(0,'tools');import crypt;d=crypt.read_json(os.path.join(crypt.REPO,'sayeon.json'));json.dump({'no':max([e['no'] for e in d],default=0)},open('latest.json','w'))"
+          git add sayeon.json.enc audio work-upload latest.json
+          git commit -m "Work 원고 자동 게시"
+          git pull --rebase origin main
+          git push origin main
+
+      - name: GitHub Pages 다시 배포
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail-with-body --retry 3 \
+            -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages/builds"
+
+      # 음성 서버가 막혀 현수 음성을 못 만든 경우: 글은 이미 게시했고, 실행만 실패로 표시해 앱이 알리게 한다.
+      # 음성은 Actions 의 '성령사연 남은 편 음성 만들기' 를 돌리면 남은 편부터 이어서 만든다.
+      - name: 음성이 만들어졌는지 확인
+        if: steps.process.outputs.tts_failed == '1'
+        run: |
+          echo "::error::글은 게시했지만 현수 음성을 만들지 못했습니다(음성 서버 거절). 나중에 '성령사연 남은 편 음성 만들기'를 돌려 주세요."
+          exit 1

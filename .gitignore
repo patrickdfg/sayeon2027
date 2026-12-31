@@ -1,0 +1,5 @@
+__pycache__/
+.seg_cache/
+# 잠그기 전 원고는 올리지 않는다 (.enc 만 올린다)
+/sayeon.json
+/work-upload/*.json

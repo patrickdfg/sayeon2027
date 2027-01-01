@@ -7,8 +7,7 @@
 import numpy as np
 
 PARAGRAPH = 1.2        # 문단 사이 쉼(초). 이보다 짧으면 이만큼 늘린다
-SENTENCE = 1.35        # 문장 쉼(0.33초 이상)에 곱하는 값
-SENTENCE_RANGE = (0.6, 0.95)
+SENTENCE = 0.7         # 문장 사이 쉼(초). 0.33초 이상 쉰 곳을 문장 끝으로 보고, 이보다 짧으면 이만큼 늘린다
 PHRASE = 1.3           # 구절 쉼(0.18~0.33초)에 곱하는 값
 NEAR = 1.3             # 받아쓰기로 얻은 문단 시각에서 이 안에 있는 쉼을 문단 쉼으로 본다(초)
 
@@ -58,7 +57,7 @@ def spread(x, rate, times):
         if k in paragraph:
             want = PARAGRAPH
         elif size >= 0.33:
-            want = min(max(size * SENTENCE, SENTENCE_RANGE[0]), SENTENCE_RANGE[1])
+            want = SENTENCE
         elif size >= 0.18:
             want = size * PHRASE
         else:

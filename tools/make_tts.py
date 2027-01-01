@@ -49,7 +49,8 @@ VOICE = 'ko-KR-HyunsuMultilingualNeural'     # 현수(남자). 선희(여자)는
 # 1순위 Gemini 3.8 Flash-Lite TTS (2026-12-25 사용자 확정, '5-B')
 GEMINI_MODEL = 'gemini-3.8-flash-lite-tts'
 GEMINI_VOICE = 'ko-kr-storyteller-1'
-GEMINI_STYLE = '바로 곁에 앉은 한 사람에게 이야기하듯 가깝고 부드럽고 따뜻한 목소리로 천천히, 서두르지 않고, 문장 끝에서 숨을 고르고 문단이 바뀔 때는 길게 쉬어 가며 또박또박 낭독'
+# '숨을 고르고' 같은 말은 쓰지 않는다 — 들숨 소리까지 흉내 낸다(2027-01-01). 쉼은 시간으로 적는다.
+GEMINI_STYLE = '바로 곁에 앉은 한 사람에게 이야기하듯 가깝고 부드럽고 따뜻한 목소리로 천천히, 서두르지 않고 또박또박 낭독. 문장이 끝나면 0.7초, 문단이 바뀌면 1.2초 동안 아무 소리 없이 쉰다'
 # 소리는 늘리지 않는다(2027-01-01 사용자 요청: 소리 변형 말고). 빠르기는 문장·문단 사이 쉼을 넓혀서만 맞춘다(tools/pauses.py).
 # 음색은 만지지 않는다(2027-01-01). 까랑한 대역을 낮췄더니 먹먹하고 멀게 들린다고 하셨다. 음색은 GEMINI_STYLE 로만 바꾼다.
 GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions'
